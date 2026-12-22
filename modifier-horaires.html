@@ -43,7 +43,7 @@
     const prayers=[['Fajr','الفجر'],['Dhuhr','الظهر'],['Asr','العصر'],['Isha','العشاء']];
     const $=id=>document.getElementById(id);
     let initial={prayers:{},adhan:{},jumua:'',hijri:{}};
-    const show=(message,type)=>{status.textContent=message;status.className='status '+type};
+    const show=(message,type)=>{ $('status').textContent=message; $('status').className='status '+type; };
     function timeInput(id,value){return '<input id="'+id+'" class="time" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="'+(value||'')+'">'}
     function formatInputs(){document.querySelectorAll('.time').forEach(i=>i.addEventListener('input',()=>{const d=i.value.replace(/\D/g,'').slice(0,4);i.value=d.length>2?d.slice(0,2)+':'+d.slice(2):d}))}
     function valid(v){return /^([01]\d|2[0-3]):[0-5]\d$/.test(v)}
@@ -52,7 +52,7 @@
     function reunionISO(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Indian/Reunion',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts().filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
     function dayDiff(from,to){return Math.round((Date.UTC(...to.split('-').map(Number).map((n,i)=>i===1?n-1:n))-Date.UTC(...from.split('-').map(Number).map((n,i)=>i===1?n-1:n)))/86400000)}
     function addDays(iso,n){const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
-    async function load(){try{const r=await fetch(SB.url+'/rest/v1/mosque_settings?id=eq.'+ID+'&select=prayers,adhan,jumua,hijri',{headers:{apikey:SB.anonKey},cache:'no-store'});const rows=await r.json();if(!r.ok||!rows[0])throw Error('Impossible de charger les horaires.');const s=rows[0];initial={prayers:{...(s.prayers||{})},adhan:{...(s.adhan||{})},jumua:s.jumua||'',hijri:{...(s.hijri||{})}};$('rows').innerHTML=prayers.map(([name,ar])=>'<tr><td><strong>'+name+'</strong><span class="arabic" lang="ar" dir="rtl">'+ar+'</span></td><td>'+timeInput('adhan'+name,s.adhan?.[name])+'</td><td>'+timeInput('prayer'+name,s.prayers?.[name])+'</td></tr>').join('');jumua.value=s.jumua||'';const hDayValue=s.hijri?.start?dayDiff(s.hijri.start,reunionISO())+1:'';hDay.value=hDayValue>=1&&hDayValue<=30?hDayValue:'';hMonth.value=s.hijri?.month||'Muharram';hYear.value=s.hijri?.year||'';formatInputs()}catch(e){show(e.message,'error')}}
+    async function load(){try{const r=await fetch(SB.url+'/functions/v1/public-display-settings?t='+Date.now(),{cache:'no-store'});const s=await r.json();if(!r.ok||!s.prayers||!s.adhan)throw Error('Impossible de charger les horaires. Actualisez la page.');initial={prayers:{...(s.prayers||{})},adhan:{...(s.adhan||{})},jumua:s.jumua||'',hijri:{...(s.hijri||{})}};$('rows').innerHTML=prayers.map(([name,ar])=>'<tr><td><strong>'+name+'</strong><span class="arabic" lang="ar" dir="rtl">'+ar+'</span></td><td>'+timeInput('adhan'+name,s.adhan?.[name])+'</td><td>'+timeInput('prayer'+name,s.prayers?.[name])+'</td></tr>').join('');jumua.value=s.jumua||'';const hDayValue=s.hijri?.start?dayDiff(s.hijri.start,reunionISO())+1:'';hDay.value=hDayValue>=1&&hDayValue<=30?hDayValue:'';hMonth.value=s.hijri?.month||'Muharram';hYear.value=s.hijri?.year||'';formatInputs();$('save').disabled=false;show('Horaires chargés.','ok')}catch(e){show(e.message,'error')}}
     let pendingSave=null;
     function closeConfirmation(){confirmModal.classList.remove('show');confirmModal.setAttribute('aria-hidden','true');pendingSave=null;confirmSave.hidden=false;cancelConfirm.textContent='← Retour'}
     function openConfirmation(text,payload){pendingSave=payload;confirmText.textContent=text;confirmSave.hidden=false;cancelConfirm.textContent='← Retour';confirmModal.classList.add('show');confirmModal.setAttribute('aria-hidden','false')}function openMessage(text){pendingSave=null;confirmText.textContent=text;confirmSave.hidden=true;cancelConfirm.textContent='Fermer';confirmModal.classList.add('show');confirmModal.setAttribute('aria-hidden','false')}
@@ -61,6 +61,8 @@
     $('cancelConfirm').addEventListener('click',closeConfirmation);
     $('confirmSave').addEventListener('click',saveConfirmed);
     confirmModal.addEventListener('click',e=>{if(e.target===confirmModal)closeConfirmation()});
+    $('save').disabled=true;
+    $('rows').innerHTML=prayers.map(([name,ar])=>'<tr><td><strong>'+name+'</strong><span class="arabic">'+ar+'</span></td><td>Chargement…</td><td>—</td></tr>').join('');
     load();
   </script>
 </body>
